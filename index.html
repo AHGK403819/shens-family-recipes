@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>沈沈一家家庭菜谱</title>
+    <!-- PWA配置 -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#FF6B35">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="家庭菜谱">
+    <link rel="apple-touch-icon" href="https://p26-doubao-search-sign.byteimg.com/isp-i18n-media/img/4cab7cb4e5e195e7ba5d504e84f60229~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782921&x-signature=8Ui3KrfTeZAhCXLcH%2FfXfmLuu0U%3D">
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- 统一的 Tailwind 配置 -->
+    <!-- 注册Service Worker -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/service-worker.js')
+            .then(registration => {
+              console.log('Service Worker 注册成功:', registration.scope);
+            })
+            .catch(error => {
+              console.log('Service Worker 注册失败:', error);
+            });
+        });
+      }
+    </script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#FF6B35',
+                        secondary: '#4CB9E7',
+                        accent: '#FFBE0B',
+                        neutral: '#F9F5EB',
+                        'dark-primary': '#E55A2B',
+                        'dark-secondary': '#3A9BC1',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-in-out',
+                        'slide-up': 'slideUp 0.5s ease-in-out',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        },
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .glass-effect {
+                background: rgba(255, 255, 255, 0.7);
+                backdrop-filter: blur(10px);
+                -webkit-backdrop-filter: blur(10px);
+                border: 1px solid rgba(255, 255, 255, 0.2);
+            }
+            .card-shadow {
+                box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            }
+            .hover-scale {
+                transition: transform 0.3s ease;
+            }
+            .hover-scale:hover {
+                transform: scale(1.03);
+            }
+            .active-tab {
+                border-bottom: 3px solid theme('colors.primary');
+                color: theme('colors.primary');
+            }
+            .dish-card {
+                transition: all 0.3s ease;
+            }
+            .dish-card:hover {
+                transform: translateY(-5px);
+                box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+            }
+            .dish-card.selected {
+                border: 2px solid theme('colors.primary');
+                background-color: rgba(255, 107, 53, 0.05);
+            }
+            .rating-active {
+                color: theme('colors.accent');
+            }
+        }
+    </style>
+</head>
+<body class="bg-neutral min-h-screen">
+    <!-- 顶部导航栏 -->
+    <header class="bg-white shadow-md sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center">
+                <i class="fa fa-cutlery text-primary text-2xl mr-2"></i>
+                <h1 class="text-xl font-bold text-gray-800">沈沈一家家庭菜谱</h1>
+            </div>
+            <div class="flex items-center space-x-4">
+                <button id="today-menu-btn" class="flex items-center text-gray-600 hover:text-primary transition-colors">
+                    <i class="fa fa-calendar-check-o mr-1"></i>
+                    <span>今日菜单</span>
+                </button>
+                <button id="recommendation-btn" class="flex items-center text-gray-600 hover:text-primary transition-colors">
+                    <i class="fa fa-lightbulb-o mr-1"></i>
+                    <span>智能推荐</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主内容区 -->
+    <main class="container mx-auto px-4 py-6">
+        <!-- 餐点选择标签页 -->
+        <div class="flex border-b border-gray-200 mb-6">
+            <button class="meal-tab active-tab flex-1 py-3 text-center font-medium transition-colors" data-meal="breakfast">
+                <i class="fa fa-sun-o mr-1"></i>早餐
+            </button>
+            <button class="meal-tab flex-1 py-3 text-center font-medium text-gray-600 hover:text-primary transition-colors" data-meal="lunch">
+                <i class="fa fa-cutlery mr-1"></i>中餐
+            </button>
+            <button class="meal-tab flex-1 py-3 text-center font-medium text-gray-600 hover:text-primary transition-colors" data-meal="dinner">
+                <i class="fa fa-moon-o mr-1"></i>晚餐
+            </button>
+        </div>
+
+        <!-- 菜品展示区域 -->
+        <div id="dish-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- 菜品卡片将通过JavaScript动态生成 -->
+        </div>
+    </main>
+
+    <!-- 底部操作栏 -->
+    <footer class="fixed bottom-0 left-0 right-0 bg-white shadow-lg z-40">
+        <div class="container mx-auto px-4 py-3">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center">
+                    <span class="text-gray-700 font-medium">已选菜品:</span>
+                    <span id="selected-count" class="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full">0</span>
+                </div>
+                <button id="confirm-btn" class="bg-primary hover:bg-dark-primary text-white px-6 py-2 rounded-full font-medium transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed">
+                    确认点菜
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- 菜品详情模态框 -->
+    <div id="dish-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-lg w-11/12 max-w-md max-h-[90vh] overflow-y-auto animate-fade-in">
+            <div class="relative">
+                <button id="close-modal" class="absolute top-4 right-4 text-gray-500 hover:text-gray-700 z-10">
+                    <i class="fa fa-times text-xl"></i>
+                </button>
+                <div id="dish-detail-content" class="p-6">
+                    <!-- 菜品详情将通过JavaScript动态生成 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 今日菜单模态框 -->
+    <div id="today-menu-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-lg w-11/12 max-w-md max-h-[90vh] overflow-y-auto animate-fade-in">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold text-gray-800">今日菜单</h2>
+                    <button id="close-menu-modal" class="text-gray-500 hover:text-gray-700">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                <div id="today-menu-content" class="space-y-4">
+                    <!-- 今日菜单内容将通过JavaScript动态生成 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 智能推荐模态框 -->
+    <div id="recommendation-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-lg w-11/12 max-w-md max-h-[90vh] overflow-y-auto animate-fade-in">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold text-gray-800">智能推荐</h2>
+                    <button id="close-recommendation-modal" class="text-gray-500 hover:text-gray-700">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                <div id="recommendation-content" class="space-y-4">
+                    <!-- 智能推荐内容将通过JavaScript动态生成 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 菜品数据
+        const dishesData = {
+            breakfast: [
+                {
+                    id: 1,
+                    name: '鸡汤面',
+                    description: '鲜嫩鸡肉熬制的高汤，配以手工面条，营养丰富，口感顺滑',
+                    ingredients: ['鸡肉', '面条', '葱', '姜', '盐', '料酒'],
+                    image: 'https://p26-doubao-search-sign.byteimg.com/isp-i18n-media/img/4cab7cb4e5e195e7ba5d504e84f60229~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782921&x-signature=8Ui3KrfTeZAhCXLcH%2FfXfmLuu0U%3D',
+                    rating: 4.5,
+                    selected: false
+                },
+                {
+                    id: 2,
+                    name: '鱼汤面',
+                    description: '新鲜鱼肉熬制的乳白色鱼汤，搭配细滑面条，鲜美可口',
+                    ingredients: ['鱼肉', '面条', '葱', '姜', '盐', '料酒'],
+                    image: 'https://p11-doubao-search-sign.byteimg.com/labis/8b608b8916704b609b00f636d4d4abd0~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782921&x-signature=2GTi4quGZi%2FkTS0Yy0t3zREhhNw%3D',
+                    rating: 4.3,
+                    selected: false
+                },
+                {
+                    id: 3,
+                    name: '炸酱面',
+                    description: '传统中式面食，配以浓郁的炸酱，口感丰富，香气四溢',
+                    ingredients: ['面条', '五花肉', '豆瓣酱', '黄瓜', '葱', '姜'],
+                    image: 'https://p26-doubao-search-sign.byteimg.com/labis/image/5fae730cd6c36eec63fa1836a6d91770~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782921&x-signature=sv6BOXwG8tqU2qDq7NP57Vi3A9g%3D',
+                    rating: 4.6,
+                    selected: false
+                },
+                {
+                    id: 4,
+                    name: '白粥',
+                    description: '简单清淡的白粥，易于消化，适合早餐食用',
+                    ingredients: ['大米', '水'],
+                    image: 'https://p11-doubao-search-sign.byteimg.com/tos-cn-i-be4g95zd3a/1396254483167182857~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782921&x-signature=OP1xhjSswkPxCrYdd9Vgvo3TOAA%3D',
+                    rating: 4.0,
+                    selected: false
+                },
+                {
+                    id: 5,
+                    name: '南瓜粥',
+                    description: '香甜软糯的南瓜粥，富含维生素，营养健康',
+                    ingredients: ['南瓜', '大米', '冰糖'],
+                    image: 'https://p11-doubao-search-sign.byteimg.com/tos-cn-i-be4g95zd3a/903170797074251917~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782921&x-signature=2%2FAHTtIytSR77NLq%2Fnuvk6z2qfk%3D',
+                    rating: 4.2,
+                    selected: false
+                },
+                {
+                    id: 6,
+                    name: '豆浆',
+                    description: '传统豆制品，营养丰富，口感醇厚',
+                    ingredients: ['黄豆', '水', '冰糖'],
+                    image: 'https://p11-doubao-search-sign.byteimg.com/ecom-shop-material/yxhzvUcR_m_e4f6fc15ef96f49b8e94c52c795cc78d_sx_142749_www640-640~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782921&x-signature=O40UnTnnXr6PXxA22Wg8YiSSbYs%3D',
+                    rating: 4.1,
+                    selected: false
+                }
+            ],
+            lunch: [
+                {
+                    id: 11,
+                    name: '红烧肉',
+                    description: '上海传统名菜，肥而不腻，入口即化，甜而不腻',
+                    ingredients: ['五花肉', '酱油', '冰糖', '葱', '姜', '料酒'],
+                    image: 'https://p26-doubao-search-sign.byteimg.com/tos-cn-i-be4g95zd3a/2122715413441937421~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782945&x-signature=S7CB62YOgaWzmw%2FRAC73FVq%2ByWk%3D',
+                    rating: 4.7,
+                    selected: false
+                },
+                {
+                    id: 12,
+                    name: '糖醋排骨',
+                    description: '上海本帮菜代表，酸甜可口，外酥里嫩',
+                    ingredients: ['猪排骨', '白糖', '醋', '酱油', '料酒', '淀粉'],
+                    image: 'https://p26-doubao-search-sign.byteimg.com/tos-cn-i-be4g95zd3a/1286467517021552648~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782945&x-signature=zxr8zqtoydq%2FQnlqj5XjM1SIlNQ%3D',
+                    rating: 4.5,
+                    selected: false
+                },
+                {
+                    id: 13,
+                    name: '清蒸鱼',
+                    description: '上海传统名菜，保持鱼肉原汁原味，鲜嫩可口',
+                    ingredients: ['鱼', '葱', '姜', '蒜', '酱油', '料酒'],
+                    image: 'https://p11-doubao-search-sign.byteimg.com/labis/c3c7b1c5f6e7530e5790d158a509fe77~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782945&x-signature=kBe33rzr6Wmy%2FKQgQP3mQ8ddPkY%3D',
+                    rating: 4.6,
+                    selected: false
+                },
+                {
+                    id: 14,
+                    name: '小笼包',
+                    description: '上海特色点心，皮薄馅多，汤汁丰富',
+                    ingredients: ['面粉', '猪肉', '葱', '姜', '酱油', '料酒'],
+                    image: 'https://p3-doubao-search-sign.byteimg.com/tos-cn-i-be4g95zd3a/1323599081155330053~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782945&x-signature=b6eI2ntfA0Lq%2FcNWYQULPHXogqg%3D',
+                    rating: 4.8,
+                    selected: false
+                },
+                {
+                    id: 15,
+                    name: '葱油拌面',
+                    description: '上海传统面食，简单美味，葱香四溢',
+                    ingredients: ['面条', '葱', '姜', '蒜', '酱油', '香油'],
+                    image: 'https://p3-doubao-search-sign.byteimg.com/labis/0d90029bc12679fc02ba95d53f9800a7~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782945&x-signature=Ocz1LjwxjNR%2Bmx1WQf6utoGD%2BSI%3D',
+                    rating: 4.4,
+                    selected: false
+                },
+                {
+                    id: 16,
+                    name: '狮子头',
+                    description: '上海传统名菜，肉质鲜嫩，口感丰富',
+                    ingredients: ['猪肉', '葱', '姜', '蒜', '酱油', '料酒'],
+                    image: 'https://p3-doubao-search-sign.byteimg.com/tos-cn-i-be4g95zd3a/1286511205398347826~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782971&x-signature=y9nv%2Fy%2BnYyqoqNk2tLqUJ86jRU8%3D',
+                    rating: 4.5,
+                    selected: false
+                },
+                {
+                    id: 17,
+                    name: '四喜丸子',
+                    description: '上海传统名菜，寓意吉祥，口感丰富',
+                    ingredients: ['猪肉', '葱', '姜', '蒜', '酱油', '料酒'],
+                    image: 'https://p26-doubao-search-sign.byteimg.com/labis/2b3faa830273046cdf7c64067007b737~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782971&x-signature=lJhePRHXptsmf1ut2F%2FK3ThMoeo%3D',
+                    rating: 4.4,
+                    selected: false
+                },
+                {
+                    id: 18,
+                    name: '虾仁炒蛋',
+                    description: '上海家常菜，虾仁鲜美，鸡蛋嫩滑',
+                    ingredients: ['虾仁', '鸡蛋', '葱', '姜', '盐', '料酒'],
+                    image: 'https://p26-doubao-search-sign.byteimg.com/pgc-image/70f4071fbf4146edb239ca4fce0d4ade~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782971&x-signature=uuXnGY5uPCnbF%2FpOHadFrbO693c%3D',
+                    rating: 4.3,
+                    selected: false
+                },
+                {
+                    id: 19,
+                    name: '红烧鱼',
+                    description: '上海传统名菜，鱼肉鲜嫩，味道醇厚',
+                    ingredients: ['鱼', '葱', '姜', '蒜', '酱油', '料酒'],
+                    image: 'https://p11-doubao-search-sign.byteimg.com/tos-cn-i-xv4ileqgde/4cff052521fb42d6ad8b9f114860d3bd~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782971&x-signature=Z%2BaiQfaxseqGjxGZTUR%2FU11ZE2w%3D',
+                    rating: 4.5,
+                    selected: false
+                },
+                {
+                    id: 20,
+                    name: '梅菜扣肉',
+                    description: '上海传统名菜，肉质酥烂，梅菜鲜香',
+                    ingredients: ['五花肉', '梅菜', '葱', '姜', '蒜', '酱油'],
+                    image: 'https://p26-doubao-search-sign.byteimg.com/tos-cn-i-be4g95zd3a/1286470489102221340~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782971&x-signature=ygo7SStTWYIOMAUc1VcAO0%2FDAss%3D',
+                    rating: 4.6,
+                    selected: false
+                }
+            ],
+            dinner: [
+                {
+                    id: 21,
+                    name: '臭鳜鱼',
+                    description: '安徽传统名菜，闻起来臭，吃起来香',
+                    ingredients: ['鳜鱼', '葱', '姜', '蒜', '辣椒', '料酒'],
+                    image: 'https://p11-doubao-search-sign.byteimg.com/tos-cn-i-be4g95zd3a/953989700535451761~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782997&x-signature=4YsVPhPIa%2BMotZ6DmKWyJLzoOCM%3D',
+                    rating: 4.7,
+                    selected: false
+                },
+                {
+                    id: 22,
+                    name: '毛豆腐',
+                    description: '安徽传统名菜，表面长有绒毛，口感独特',
+                    ingredients: ['豆腐', '葱', '姜', '蒜', '辣椒', '酱油'],
+                    image: 'https://p11-doubao-search-sign.byteimg.com/ecom-shop-material/jpeg_m_5ee76f431447e1b0fdf9cfa7766fb1ac_sx_200604_www800-800~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782997&x-signature=0mEhS35VfjPCUtea7LnxFXuOCP0%3D',
+                    rating: 4.5,
+                    selected: false
+                },
+                {
+                    id: 23,
+                    name: '红烧肉',
+                    description: '安徽传统名菜，肥而不腻，入口即化',
+                    ingredients: ['五花肉', '酱油', '冰糖', '葱', '姜', '料酒'],
+                    image: 'https://p11-doubao-search-sign.byteimg.com/labis/23b99de5c6777c456ccf2706a43f2106~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782997&x-signature=k9uuIYpdyChSaOogdQTtuAgLwt8%3D',
+                    rating: 4.6,
+                    selected: false
+                },
+                {
+                    id: 24,
+                    name: '山粉圆子',
+                    description: '安徽传统小吃，口感Q弹，味道香甜',
+                    ingredients: ['山粉', '红薯', '白糖', '芝麻'],
+                    image: 'https://p26-doubao-search-sign.byteimg.com/labis/image/6560ef39f99367103f66dd449a8f01cb~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782997&x-signature=H7Lqj1JWuItPluJwRlXhB%2FxooYY%3D',
+                    rating: 4.4,
+                    selected: false
+                },
+                {
+                    id: 25,
+                    name: '火腿炖甲鱼',
+                    description: '安徽传统名菜，营养丰富，味道鲜美',
+                    ingredients: ['甲鱼', '火腿', '葱', '姜', '蒜', '料酒'],
+                    image: 'https://p26-doubao-search-sign.byteimg.com/pgc-image/15369202528765c95259c65~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782997&x-signature=PBVsimx0NHZx489%2F03VI8TrR174%3D',
+                    rating: 4.8,
+                    selected: false
+                },
+                {
+                    id: 26,
+                    name: '李鸿章杂烩',
+                    description: '安徽传统名菜，食材丰富，味道醇厚',
+                    ingredients: ['鸡肉', '海参', '鲍鱼', '火腿', '笋干', '香菇'],
+                    image: 'https://p3-doubao-search-sign.byteimg.com/pgc-image/3d51599759444325917a17a3beade869~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789783022&x-signature=3xG%2F7aUElr9%2BxpGyl%2Fm0cCmhqvk%3D',
+                    rating: 4.6,
+                    selected: false
+                },
+                {
+                    id: 27,
+                    name: '安庆粉蒸肉',
+                    description: '安徽传统名菜，肉质酥烂，香气四溢',
+                    ingredients: ['五花肉', '米粉', '酱油', '葱', '姜', '料酒'],
+                    image: 'https://p26-doubao-search-sign.byteimg.com/mosaic-legacy/f7700078656d42f5fea~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789783022&x-signature=lmmMzWR7Uc8cFqkYclLpxFSyj%2Bg%3D',
+                    rating: 4.5,
+                    selected: false
+                },
+                {
+                    id: 28,
+                    name: '徽州丸子',
+                    description: '安徽传统名菜，口感Q弹，味道鲜美',
+                    ingredients: ['猪肉', '淀粉', '葱', '姜', '蒜', '酱油'],
+                    image: 'https://p26-doubao-search-sign.byteimg.com/tos-cn-i-be4g95zd3a/1365924892939517958~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789783022&x-signature=qoFFrNz7xfXxNvnQy0bjDRXCZnE%3D',
+                    rating: 4.4,
+                    selected: false
+                },
+                {
+                    id: 29,
+                    name: '包河鱼',
+                    description: '安徽传统名菜，鱼肉鲜嫩，味道醇厚',
+                    ingredients: ['鱼', '葱', '姜', '蒜', '酱油', '料酒'],
+                    image: 'https://p11-doubao-search-sign.byteimg.com/labis/88553e96c745ba3b9e7998278d9c632d~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789783022&x-signature=u%2BP%2FUhGx1tjG%2BpOFTqCHfEcXwa0%3D',
+                    rating: 4.5,
+                    selected: false
+                },
+                {
+                    id: 30,
+                    name: '香椿炒蛋',
+                    description: '安徽传统名菜，香椿鲜香，鸡蛋嫩滑',
+                    ingredients: ['香椿', '鸡蛋', '盐', '葱', '姜', '蒜'],
+                    image: 'https://p11-doubao-search-sign.byteimg.com/tos-cn-i-be4g95zd3a/1276061816198660154~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789783022&x-signature=hzwkxFv583QywBn3%2FQBmGkx9r3s%3D',
+                    rating: 4.3,
+                    selected: false
+                }
+            ]
+        };
+
+        // 今日菜单数据
+        let todayMenu = {
+            breakfast: null,
+            lunch: [],
+            dinner: []
+        };
+
+        // 当前显示的餐点类型
+        let currentMealType = 'breakfast';
+
+        // DOM元素
+        const dishContainer = document.getElementById('dish-container');
+        const mealTabs = document.querySelectorAll('.meal-tab');
+        const selectedCount = document.getElementById('selected-count');
+        const confirmBtn = document.getElementById('confirm-btn');
+        const dishModal = document.getElementById('dish-modal');
+        const closeModal = document.getElementById('close-modal');
+        const dishDetailContent = document.getElementById('dish-detail-content');
+        const todayMenuBtn = document.getElementById('today-menu-btn');
+        const todayMenuModal = document.getElementById('today-menu-modal');
+        const closeMenuModal = document.getElementById('close-menu-modal');
+        const todayMenuContent = document.getElementById('today-menu-content');
+        const recommendationBtn = document.getElementById('recommendation-btn');
+        const recommendationModal = document.getElementById('recommendation-modal');
+        const closeRecommendationModal = document.getElementById('close-recommendation-modal');
+        const recommendationContent = document.getElementById('recommendation-content');
+
+        // 初始化页面
+        function init() {
+            renderDishes(currentMealType);
+            updateSelectedCount();
+            setupEventListeners();
+        }
+
+        // 渲染菜品
+        function renderDishes(mealType) {
+            dishContainer.innerHTML = '';
+            const dishes = dishesData[mealType];
+            
+            dishes.forEach(dish => {
+                const dishCard = document.createElement('div');
+                dishCard.className = `dish-card rounded-lg overflow-hidden card-shadow bg-white ${dish.selected ? 'selected' : ''}`;
+                dishCard.dataset.id = dish.id;
+                dishCard.dataset.meal = mealType;
+                
+                dishCard.innerHTML = `
+                    <div class="relative">
+                        <img src="${dish.image}" alt="${dish.name}" class="w-full h-48 object-cover">
+                        <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-4">
+                            <h3 class="text-white text-lg font-bold">${dish.name}</h3>
+                            <div class="flex items-center mt-1">
+                                <div class="flex">
+                                    ${renderRatingStars(dish.rating)}
+                                </div>
+                                <span class="text-white/80 text-sm ml-1">${dish.rating}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="p-4">
+                        <p class="text-gray-600 text-sm line-clamp-2">${dish.description}</p>
+                        <div class="mt-4 flex justify-between items-center">
+                            <button class="toggle-select-btn bg-primary/10 hover:bg-primary/20 text-primary px-4 py-1 rounded-full text-sm font-medium transition-colors">
+                                ${dish.selected ? '取消选择' : '选择'}
+                            </button>
+                            <button class="view-detail-btn text-gray-600 hover:text-primary transition-colors">
+                                <i class="fa fa-info-circle"></i> 详情
+                            </button>
+                        </div>
+                    </div>
+                `;
+                
+                dishContainer.appendChild(dishCard);
+            });
+        }
+
+        // 渲染评分星星
+        function renderRatingStars(rating) {
+            const fullStars = Math.floor(rating);
+            const halfStar = rating % 1 >= 0.5;
+            const emptyStars = 5 - fullStars - (halfStar ? 1 : 0);
+            
+            let stars = '';
+            
+            // 全星
+            for (let i = 0; i < fullStars; i++) {
+                stars += '<i class="fa fa-star text-accent"></i>';
+            }
+            
+            // 半星
+            if (halfStar) {
+                stars += '<i class="fa fa-star-half-o text-accent"></i>';
+            }
+            
+            // 空星
+            for (let i = 0; i < emptyStars; i++) {
+                stars += '<i class="fa fa-star-o text-accent"></i>';
+            }
+            
+            return stars;
+        }
+
+        // 更新已选菜品数量
+        function updateSelectedCount() {
+            let count = 0;
+            
+            Object.keys(dishesData).forEach(mealType => {
+                count += dishesData[mealType].filter(dish => dish.selected).length;
+            });
+            
+            selectedCount.textContent = count;
+            confirmBtn.disabled = count === 0;
+        }
+
+        // 切换菜品选择状态
+        function toggleDishSelection(mealType, dishId) {
+            const dish = dishesData[mealType].find(d => d.id === dishId);
+            if (dish) {
+                dish.selected = !dish.selected;
+                renderDishes(mealType);
+                updateSelectedCount();
+            }
+        }
+
+        // 显示菜品详情
+        function showDishDetail(mealType, dishId) {
+            const dish = dishesData[mealType].find(d => d.id === dishId);
+            if (dish) {
+                dishDetailContent.innerHTML = `
+                    <div class="relative mb-4">
+                        <img src="${dish.image}" alt="${dish.name}" class="w-full h-56 object-cover rounded-lg">
+                    </div>
+                    <h2 class="text-2xl font-bold text-gray-800 mb-2">${dish.name}</h2>
+                    <div class="flex items-center mb-4">
+                        <div class="flex">
+                            ${renderRatingStars(dish.rating)}
+                        </div>
+                        <span class="text-gray-600 ml-1">${dish.rating}</span>
+                    </div>
+                    <div class="mb-4">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-2">菜品描述</h3>
+                        <p class="text-gray-600">${dish.description}</p>
+                    </div>
+                    <div class="mb-6">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-2">主要食材</h3>
+                        <div class="flex flex-wrap gap-2">
+                            ${dish.ingredients.map(ingredient => `
+                                <span class="bg-gray-100 text-gray-700 px-3 py-1 rounded-full text-sm">${ingredient}</span>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <button id="modal-toggle-select-btn" class="bg-primary/10 hover:bg-primary/20 text-primary px-6 py-2 rounded-full font-medium transition-colors">
+                            ${dish.selected ? '取消选择' : '选择'}
+                        </button>
+                        <div class="flex items-center">
+                            <span class="text-gray-700 mr-2">评分:</span>
+                            <div class="flex rating-stars">
+                                <i class="fa fa-star-o text-xl text-gray-400 hover:text-accent cursor-pointer mx-1"></i>
+                                <i class="fa fa-star-o text-xl text-gray-400 hover:text-accent cursor-pointer mx-1"></i>
+                                <i class="fa fa-star-o text-xl text-gray-400 hover:text-accent cursor-pointer mx-1"></i>
+                                <i class="fa fa-star-o text-xl text-gray-400 hover:text-accent cursor-pointer mx-1"></i>
+                                <i class="fa fa-star-o text-xl text-gray-400 hover:text-accent cursor-pointer mx-1"></i>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                // 设置评分星星的初始状态
+                const ratingStars = dishDetailContent.querySelectorAll('.rating-stars i');
+                const fullStars = Math.floor(dish.rating);
+                const halfStar = dish.rating % 1 >= 0.5;
+                
+                for (let i = 0; i < fullStars; i++) {
+                    ratingStars[i].className = 'fa fa-star text-xl text-accent cursor-pointer mx-1';
+                }
+                
+                if (halfStar) {
+                    ratingStars[fullStars].className = 'fa fa-star-half-o text-xl text-accent cursor-pointer mx-1';
+                }
+                
+                // 添加评分星星点击事件
+                ratingStars.forEach((star, index) => {
+                    star.addEventListener('click', () => {
+                        const newRating = index + 1;
+                        dish.rating = newRating;
+                        
+                        // 更新星星显示
+                        ratingStars.forEach((s, i) => {
+                            if (i < newRating) {
+                                s.className = 'fa fa-star text-xl text-accent cursor-pointer mx-1';
+                            } else {
+                                s.className = 'fa fa-star-o text-xl text-gray-400 hover:text-accent cursor-pointer mx-1';
+                            }
+                        });
+                        
+                        // 更新菜品卡片显示
+                        renderDishes(mealType);
+                    });
+                });
+                
+                // 添加选择按钮点击事件
+                const modalToggleSelectBtn = document.getElementById('modal-toggle-select-btn');
+                modalToggleSelectBtn.addEventListener('click', () => {
+                    toggleDishSelection(mealType, dishId);
+                    modalToggleSelectBtn.textContent = dish.selected ? '取消选择' : '选择';
+                });
+                
+                dishModal.classList.remove('hidden');
+            }
+        }
+
+        // 确认点菜
+        function confirmSelection() {
+            const selectedDishes = {
+                breakfast: dishesData.breakfast.filter(dish => dish.selected),
+                lunch: dishesData.lunch.filter(dish => dish.selected),
+                dinner: dishesData.dinner.filter(dish => dish.selected)
+            };
+            
+            // 更新今日菜单
+            todayMenu = selectedDishes;
+            
+            // 显示确认消息
+            alert('点菜成功！已更新今日菜单。');
+            
+            // 重置选择状态
+            Object.keys(dishesData).forEach(mealType => {
+                dishesData[mealType].forEach(dish => {
+                    dish.selected = false;
+                });
+            });
+            
+            // 更新显示
+            renderDishes(currentMealType);
+            updateSelectedCount();
+        }
+
+        // 显示今日菜单
+        function showTodayMenu() {
+            todayMenuContent.innerHTML = '';
+            
+            // 早餐
+            if (todayMenu.breakfast && todayMenu.breakfast.length > 0) {
+                const breakfastSection = document.createElement('div');
+                breakfastSection.innerHTML = `
+                    <h3 class="text-lg font-semibold text-gray-800 mb-2 flex items-center">
+                        <i class="fa fa-sun-o mr-1 text-primary"></i>早餐
+                    </h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        ${todayMenu.breakfast.map(dish => `
+                            <div class="bg-white rounded-lg overflow-hidden shadow-sm">
+                                <img src="${dish.image}" alt="${dish.name}" class="w-full h-24 object-cover">
+                                <div class="p-2">
+                                    <h4 class="font-medium text-gray-800">${dish.name}</h4>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+                todayMenuContent.appendChild(breakfastSection);
+            }
+            
+            // 中餐
+            if (todayMenu.lunch && todayMenu.lunch.length > 0) {
+                const lunchSection = document.createElement('div');
+                lunchSection.innerHTML = `
+                    <h3 class="text-lg font-semibold text-gray-800 mb-2 mt-4 flex items-center">
+                        <i class="fa fa-cutlery mr-1 text-primary"></i>中餐
+                    </h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        ${todayMenu.lunch.map(dish => `
+                            <div class="bg-white rounded-lg overflow-hidden shadow-sm">
+                                <img src="${dish.image}" alt="${dish.name}" class="w-full h-24 object-cover">
+                                <div class="p-2">
+                                    <h4 class="font-medium text-gray-800">${dish.name}</h4>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+                todayMenuContent.appendChild(lunchSection);
+            }
+            
+            // 晚餐
+            if (todayMenu.dinner && todayMenu.dinner.length > 0) {
+                const dinnerSection = document.createElement('div');
+                dinnerSection.innerHTML = `
+                    <h3 class="text-lg font-semibold text-gray-800 mb-2 mt-4 flex items-center">
+                        <i class="fa fa-moon-o mr-1 text-primary"></i>晚餐
+                    </h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        ${todayMenu.dinner.map(dish => `
+                            <div class="bg-white rounded-lg overflow-hidden shadow-sm">
+                                <img src="${dish.image}" alt="${dish.name}" class="w-full h-24 object-cover">
+                                <div class="p-2">
+                                    <h4 class="font-medium text-gray-800">${dish.name}</h4>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+                todayMenuContent.appendChild(dinnerSection);
+            }
+            
+            // 如果没有选择任何菜品
+            if ((!todayMenu.breakfast || todayMenu.breakfast.length === 0) && 
+                (!todayMenu.lunch || todayMenu.lunch.length === 0) && 
+                (!todayMenu.dinner || todayMenu.dinner.length === 0)) {
+                todayMenuContent.innerHTML = `
+                    <div class="text-center py-8">
+                        <i class="fa fa-clipboard text-gray-400 text-5xl mb-4"></i>
+                        <p class="text-gray-500">今日尚未点菜，请先选择菜品。</p>
+                    </div>
+                `;
+            }
+            
+            todayMenuModal.classList.remove('hidden');
+        }
+
+        // 显示智能推荐
+        function showRecommendations() {
+            // 基于评分和历史选择生成推荐
+            const allDishes = [
+                ...dishesData.breakfast,
+                ...dishesData.lunch,
+                ...dishesData.dinner
+            ];
+            
+            // 按评分排序
+            const sortedDishes = [...allDishes].sort((a, b) => b.rating - a.rating);
+            
+            // 取评分最高的6道菜作为推荐
+            const recommendations = sortedDishes.slice(0, 6);
+            
+            recommendationContent.innerHTML = `
+                <div class="mb-4">
+                    <p class="text-gray-600">基于您的口味偏好和历史选择，我们为您推荐以下菜品：</p>
+                </div>
+                <div class="space-y-4">
+                    ${recommendations.map(dish => {
+                        // 确定菜品类型
+                        let mealType = 'breakfast';
+                        if (dish.id >= 11 && dish.id <= 20) {
+                            mealType = 'lunch';
+                        } else if (dish.id >= 21) {
+                            mealType = 'dinner';
+                        }
+                        
+                        return `
+                            <div class="bg-white rounded-lg overflow-hidden shadow-sm flex">
+                                <img src="${dish.image}" alt="${dish.name}" class="w-24 h-24 object-cover">
+                                <div class="flex-1 p-3">
+                                    <div class="flex justify-between items-start">
+                                        <h4 class="font-medium text-gray-800">${dish.name}</h4>
+                                        <div class="flex items-center">
+                                            <div class="flex">
+                                                ${renderRatingStars(dish.rating)}
+                                            </div>
+                                            <span class="text-gray-600 text-xs ml-1">${dish.rating}</span>
+                                        </div>
+                                    </div>
+                                    <p class="text-gray-500 text-sm mt-1 line-clamp-2">${dish.description}</p>
+                                    <div class="mt-2 flex justify-between items-center">
+                                        <span class="text-xs text-gray-500">${mealType === 'breakfast' ? '早餐' : mealType === 'lunch' ? '中餐' : '晚餐'}</span>
+                                        <button class="select-recommendation-btn bg-primary/10 hover:bg-primary/20 text-primary px-3 py-1 rounded-full text-xs font-medium transition-colors" data-meal="${mealType}" data-id="${dish.id}">
+                                            选择
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+            
+            // 添加选择推荐菜品的点击事件
+            const selectButtons = recommendationContent.querySelectorAll('.select-recommendation-btn');
+            selectButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const mealType = button.dataset.meal;
+                    const dishId = parseInt(button.dataset.id);
+                    
+                    // 切换菜品选择状态
+                    toggleDishSelection(mealType, dishId);
+                    
+                    // 更新按钮文本
+                    const dish = dishesData[mealType].find(d => d.id === dishId);
+                    button.textContent = dish.selected ? '已选择' : '选择';
+                    button.disabled = dish.selected;
+                });
+            });
+            
+            recommendationModal.classList.remove('hidden');
+        }
+
+        // 设置事件监听器
+        function setupEventListeners() {
+            // 餐点标签切换
+            mealTabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const mealType = tab.dataset.meal;
+                    
+                    // 更新当前餐点类型
+                    currentMealType = mealType;
+                    
+                    // 更新标签样式
+                    mealTabs.forEach(t => {
+                        t.classList.remove('active-tab');
+                        t.classList.add('text-gray-600');
+                    });
+                    tab.classList.add('active-tab');
+                    tab.classList.remove('text-gray-600');
+                    
+                    // 渲染菜品
+                    renderDishes(mealType);
+                });
+            });
+            
+            // 菜品卡片点击事件委托
+            dishContainer.addEventListener('click', (e) => {
+                const dishCard = e.target.closest('.dish-card');
+                if (!dishCard) return;
+                
+                const mealType = dishCard.dataset.meal;
+                const dishId = parseInt(dishCard.dataset.id);
+                
+                // 处理选择按钮点击
+                if (e.target.closest('.toggle-select-btn')) {
+                    toggleDishSelection(mealType, dishId);
+                    return;
+                }
+                
+                // 处理详情按钮点击
+                if (e.target.closest('.view-detail-btn')) {
+                    showDishDetail(mealType, dishId);
+                    return;
+                }
+            });
+            
+            // 关闭菜品详情模态框
+            closeModal.addEventListener('click', () => {
+                dishModal.classList.add('hidden');
+            });
+            
+            // 点击模态框背景关闭模态框
+            dishModal.addEventListener('click', (e) => {
+                if (e.target === dishModal) {
+                    dishModal.classList.add('hidden');
+                }
+            });
+            
+            // 确认点菜按钮
+            confirmBtn.addEventListener('click', confirmSelection);
+            
+            // 今日菜单按钮
+            todayMenuBtn.addEventListener('click', showTodayMenu);
+            
+            // 关闭今日菜单模态框
+            closeMenuModal.addEventListener('click', () => {
+                todayMenuModal.classList.add('hidden');
+            });
+            
+            // 点击今日菜单模态框背景关闭模态框
+            todayMenuModal.addEventListener('click', (e) => {
+                if (e.target === todayMenuModal) {
+                    todayMenuModal.classList.add('hidden');
+                }
+            });
+            
+            // 智能推荐按钮
+            recommendationBtn.addEventListener('click', showRecommendations);
+            
+            // 关闭智能推荐模态框
+            closeRecommendationModal.addEventListener('click', () => {
+                recommendationModal.classList.add('hidden');
+            });
+            
+            // 点击智能推荐模态框背景关闭模态框
+            recommendationModal.addEventListener('click', (e) => {
+                if (e.target === recommendationModal) {
+                    recommendationModal.classList.add('hidden');
+                }
+            });
+        }
+
+        // 初始化应用
+        init();
+    </script>
+</body>
+</html>

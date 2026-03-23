@@ -1,0 +1,21 @@
+{
+  "name": "沈沈一家家庭菜谱",
+  "short_name": "家庭菜谱",
+  "description": "为家庭成员提供每天三餐的点菜服务",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#F9F5EB",
+  "theme_color": "#FF6B35",
+  "icons": [
+    {
+      "src": "https://p26-doubao-search-sign.byteimg.com/isp-i18n-media/img/4cab7cb4e5e195e7ba5d504e84f60229~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782921&x-signature=8Ui3KrfTeZAhCXLcH%2FfXfmLuu0U%3D",
+      "sizes": "192x192",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "https://p26-doubao-search-sign.byteimg.com/isp-i18n-media/img/4cab7cb4e5e195e7ba5d504e84f60229~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1789782921&x-signature=8Ui3KrfTeZAhCXLcH%2FfXfmLuu0U%3D",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}
